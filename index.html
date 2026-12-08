@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0"/>
+  <title>每日精力／狀態記錄</title>
+  <style>
+    :root {
+      --primary: #2563eb;
+      --primary-dark: #1d4ed8;
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --text: #1e293b;
+      --muted: #64748b;
+      --danger: #ef4444;
+      --success: #22c55e;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 12px;
+      max-width: 640px;
+      margin: 0 auto;
+    }
+    h1 { font-size: 1.4rem; margin-bottom: 4px; }
+    .subtitle { color: var(--muted); font-size: 0.9rem; margin-bottom: 16px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 16px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    }
+    .card h2 { font-size: 1.1rem; margin-bottom: 12px; }
+    label { display: block; font-size: 0.9rem; margin-bottom: 4px; font-weight: 500; }
+    input, select, textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 1rem;
+      margin-bottom: 12px;
+      background: #fff;
+    }
+    textarea { min-height: 60px; resize: vertical; }
+    .btn {
+      display: inline-block;
+      padding: 10px 16px;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: center;
+    }
+    .btn-primary { background: var(--primary); color: white; width: 100%; }
+    .btn-primary:hover { background: var(--primary-dark); }
+    .btn-secondary { background: #e2e8f0; color: var(--text); }
+    .btn-danger { background: #fee2e2; color: var(--danger); }
+    .btn-sm { padding: 6px 10px; font-size: 0.8rem; }
+    .field-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 8px;
+      padding: 8px;
+      background: #f1f5f9;
+      border-radius: 8px;
+    }
+    .field-row span { flex: 1; font-size: 0.9rem; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th, td { padding: 8px 6px; text-align: left; border-bottom: 1px solid var(--border); }
+    th { background: #f1f5f9; position: sticky; top: 0; }
+    .table-wrap { overflow-x: auto; max-height: 320px; }
+    .msg { padding: 10px; border-radius: 8px; margin-bottom: 12px; font-size: 0.9rem; }
+    .msg-success { background: #dcfce7; color: #166534; }
+    .msg-error { background: #fee2e2; color: #991b1b; }
+    .hidden { display: none; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 16px; }
+    .tab {
+      flex: 1; padding: 10px; text-align: center; border-radius: 8px;
+      background: #e2e8f0; cursor: pointer; font-weight: 600; font-size: 0.9rem;
+    }
+    .tab.active { background: var(--primary); color: white; }
+    .footer { text-align: center; color: var(--muted); font-size: 0.8rem; margin-top: 24px; }
+  </style>
+</head>
+<body>
+  <h1>⚡ 每日精力／狀態記錄</h1>
+  <p class="subtitle">資料存在瀏覽器本地，可匯出 CSV 放入 Notebook</p>
+
+  <div class="tabs">
+    <div class="tab active" data-tab="record">今日記錄</div>
+    <div class="tab" data-tab="history">歷史 & 匯出</div>
+    <div class="tab" data-tab="fields">欄位管理</div>
+  </div>
+
+  <!-- 今日記錄 -->
+  <div id="tab-record">
+    <div class="card">
+      <h2>新增／更新今日記錄</h2>
+      <div id="form-msg"></div>
+      <form id="record-form"></form>
+      <button class="btn btn-primary" id="btn-save">儲存記錄</button>
+    </div>
+  </div>
+
+  <!-- 歷史 -->
+  <div id="tab-history" class="hidden">
+    <div class="card">
+      <h2>歷史記錄</h2>
+      <div id="history-msg"></div>
+      <div class="table-wrap">
+        <table id="history-table">
+          <thead></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap;">
+        <button class="btn btn-primary" id="btn-export" style="flex:1;">📥 下載 CSV</button>
+        <button class="btn btn-danger btn-sm" id="btn-clear-all">清空全部資料</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 欄位管理 -->
+  <div id="tab-fields" class="hidden">
+    <div class="card">
+      <h2>目前欄位</h2>
+      <div id="fields-list"></div>
+    </div>
+    <div class="card">
+      <h2>新增欄位</h2>
+      <label>欄位名稱</label>
+      <input type="text" id="new-field-name" placeholder="例如：工作壓力" />
+      <label>類型</label>
+      <select id="new-field-type">
+        <option value="number">數值 (number)</option>
+        <option value="yesno">是/否 (0/1)</option>
+        <option value="text">文字 (text)</option>
+        <option value="date">日期 (date)</option>
+      </select>
+      <label><input type="checkbox" id="new-field-required" /> 必填</label>
+      <button class="btn btn-primary" id="btn-add-field" style="margin-top:8px;">新增欄位</button>
+      <button class="btn btn-secondary" id="btn-reset-fields" style="margin-top:8px; width:100%;">還原預設欄位</button>
+    </div>
+  </div>
+
+  <div class="footer">
+    資料只存在你的瀏覽器（localStorage）<br>
+    換裝置或清除瀏覽器資料會消失，請定期匯出 CSV
+  </div>
+
+  <script>
+    // ======================
+    // 預設欄位
+    // ======================
+    const DEFAULT_FIELDS = [
+      { name: "日期", type: "date", required: true },
+      { name: "睡眠時間_小時", type: "number", required: true },
+      { name: "全日步數", type: "number", required: true },
+      { name: "半夜有冇起身", type: "yesno", required: true },
+      { name: "兼職時長_小時", type: "number", required: false },
+      { name: "社交媒體時間_小時", type: "number", required: false },
+      { name: "有特別活動", type: "yesno", required: false },
+      { name: "精力狀態", type: "number", required: true },
+      { name: "備註", type: "text", required: false }
+    ];
+
+    // ======================
+    // 工具函數
+    // ======================
+    function loadFields() {
+      const raw = localStorage.getItem("energy_fields");
+      return raw ? JSON.parse(raw) : JSON.parse(JSON.stringify(DEFAULT_FIELDS));
+    }
+    function saveFields(fields) {
+      localStorage.setItem("energy_fields", JSON.stringify(fields));
+    }
+    function loadRecords() {
+      const raw = localStorage.getItem("energy_records");
+      return raw ? JSON.parse(raw) : [];
+    }
+    function saveRecords(records) {
+      localStorage.setItem("energy_records", JSON.stringify(records));
+    }
+    function todayStr() {
+      const d = new Date();
+      return d.toISOString().slice(0, 10);
+    }
+    function showMsg(el, text, type = "success") {
+      el.innerHTML = `<div class="msg msg-${type}">${text}</div>`;
+      setTimeout(() => el.innerHTML = "", 3000);
+    }
+
+    // ======================
+    // 渲染表單
+    // ======================
+    function renderForm() {
+      const fields = loadFields();
+      const form = document.getElementById("record-form");
+      form.innerHTML = "";
+      fields.forEach(f => {
+        const label = document.createElement("label");
+        label.textContent = f.name + (f.required ? " *" : "");
+        form.appendChild(label);
+
+        let input;
+        if (f.type === "date") {
+          input = document.createElement("input");
+          input.type = "date";
+          input.value = todayStr();
+        } else if (f.type === "number") {
+          input = document.createElement("input");
+          input.type = "number";
+          input.step = "0.1";
+          input.value = "0";
+        } else if (f.type === "yesno") {
+          input = document.createElement("select");
+          input.innerHTML = `<option value="0">否 (0)</option><option value="1">是 (1)</option>`;
+        } else {
+          input = document.createElement("input");
+          input.type = "text";
+        }
+        input.name = f.name;
+        input.dataset.required = f.required;
+        form.appendChild(input);
+      });
+    }
+
+    // ======================
+    // 儲存記錄
+    // ======================
+    document.getElementById("btn-save").addEventListener("click", () => {
+      const fields = loadFields();
+      const form = document.getElementById("record-form");
+      const data = {};
+      let missing = [];
+
+      fields.forEach(f => {
+        const el = form.querySelector(`[name="${f.name}"]`);
+        let val = el.value;
+        if (f.type === "number" || f.type === "yesno") val = Number(val);
+        data[f.name] = val;
+        if (f.required && (val === "" || val === null || val === undefined)) {
+          missing.push(f.name);
+        }
+      });
+
+      if (missing.length) {
+        showMsg(document.getElementById("form-msg"), "請填寫必填欄位：" + missing.join(", "), "error");
+        return;
+      }
+
+      let records = loadRecords();
+      const dateField = fields.find(f => f.type === "date");
+      const dateKey = dateField ? dateField.name : "日期";
+
+      // 覆蓋同一天
+      records = records.filter(r => r[dateKey] !== data[dateKey]);
+      records.push(data);
+      records.sort((a, b) => (a[dateKey] < b[dateKey] ? 1 : -1));
+      saveRecords(records);
+
+      showMsg(document.getElementById("form-msg"), "已成功儲存！", "success");
+      renderHistory();
+    });
+
+    // ======================
+    // 歷史表格
+    // ======================
+    function renderHistory() {
+      const fields = loadFields();
+      const records = loadRecords();
+      const thead = document.querySelector("#history-table thead");
+      const tbody = document.querySelector("#history-table tbody");
+
+      thead.innerHTML = "<tr>" + fields.map(f => `<th>${f.name}</th>`).join("") + "<th>操作</th></tr>";
+      tbody.innerHTML = "";
+
+      if (records.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="${fields.length + 1}" style="text-align:center;color:#64748b;">暫無記錄</td></tr>`;
+        return;
+      }
+
+      records.forEach((r, idx) => {
+        const tr = document.createElement("tr");
+        fields.forEach(f => {
+          const td = document.createElement("td");
+          td.textContent = r[f.name] ?? "";
+          tr.appendChild(td);
+        });
+        const tdAct = document.createElement("td");
+        const btn = document.createElement("button");
+        btn.className = "btn btn-danger btn-sm";
+        btn.textContent = "刪除";
+        btn.onclick = () => {
+          if (confirm("確定刪除這筆記錄？")) {
+            const newRecords = loadRecords().filter((_, i) => i !== idx);
+            saveRecords(newRecords);
+            renderHistory();
+          }
+        };
+        tdAct.appendChild(btn);
+        tr.appendChild(tdAct);
+        tbody.appendChild(tr);
+      });
+    }
+
+    // ======================
+    // 匯出 CSV
+    // ======================
+    document.getElementById("btn-export").addEventListener("click", () => {
+      const fields = loadFields();
+      const records = loadRecords();
+      if (records.length === 0) {
+        showMsg(document.getElementById("history-msg"), "沒有資料可匯出", "error");
+        return;
+      }
+      const header = fields.map(f => f.name).join(",");
+      const rows = records.map(r => fields.map(f => {
+        let v = r[f.name] ?? "";
+        if (typeof v === "string" && v.includes(",")) v = `"${v}"`;
+        return v;
+      }).join(","));
+      const csv = "\uFEFF" + header + "\n" + rows.join("\n"); // BOM for Excel
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `daily_energy_${todayStr()}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showMsg(document.getElementById("history-msg"), "CSV 已下載！", "success");
+    });
+
+    // ======================
+    // 清空
+    // ======================
+    document.getElementById("btn-clear-all").addEventListener("click", () => {
+      if (confirm("確定要清空所有記錄？此操作無法復原。")) {
+        saveRecords([]);
+        renderHistory();
+        showMsg(document.getElementById("history-msg"), "已清空所有記錄", "success");
+      }
+    });
+
+    // ======================
+    // 欄位管理
+    // ======================
+    function renderFieldsList() {
+      const fields = loadFields();
+      const list = document.getElementById("fields-list");
+      list.innerHTML = "";
+      fields.forEach((f, i) => {
+        const div = document.createElement("div");
+        div.className = "field-row";
+        div.innerHTML = `<span><strong>${f.name}</strong> (${f.type})${f.required ? " *" : ""}</span>`;
+        const btn = document.createElement("button");
+        btn.className = "btn btn-danger btn-sm";
+        btn.textContent = "刪除";
+        btn.onclick = () => {
+          if (fields.length <= 1) {
+            alert("至少保留一個欄位");
+            return;
+          }
+          fields.splice(i, 1);
+          saveFields(fields);
+          renderFieldsList();
+          renderForm();
+          renderHistory();
+        };
+        div.appendChild(btn);
+        list.appendChild(div);
+      });
+    }
+
+    document.getElementById("btn-add-field").addEventListener("click", () => {
+      const name = document.getElementById("new-field-name").value.trim();
+      const type = document.getElementById("new-field-type").value;
+      const required = document.getElementById("new-field-required").checked;
+      if (!name) {
+        alert("請輸入欄位名稱");
+        return;
+      }
+      const fields = loadFields();
+      if (fields.some(f => f.name === name)) {
+        alert("欄位名稱已存在");
+        return;
+      }
+      fields.push({ name, type, required });
+      saveFields(fields);
+      document.getElementById("new-field-name").value = "";
+      renderFieldsList();
+      renderForm();
+      renderHistory();
+    });
+
+    document.getElementById("btn-reset-fields").addEventListener("click", () => {
+      if (confirm("還原預設欄位？現有自訂欄位會消失。")) {
+        saveFields(DEFAULT_FIELDS);
+        renderFieldsList();
+        renderForm();
+        renderHistory();
+      }
+    });
+
+    // ======================
+    // Tab 切換
+    // ======================
+    document.querySelectorAll(".tab").forEach(tab => {
+      tab.addEventListener("click", () => {
+        document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+        tab.classList.add("active");
+        document.getElementById("tab-record").classList.add("hidden");
+        document.getElementById("tab-history").classList.add("hidden");
+        document.getElementById("tab-fields").classList.add("hidden");
+        document.getElementById("tab-" + tab.dataset.tab).classList.remove("hidden");
+      });
+    });
+
+    // ======================
+    // 初始化
+    // ======================
+    renderForm();
+    renderHistory();
+    renderFieldsList();
+  </script>
+</body>
+</html>
